@@ -75,24 +75,9 @@ async def reply_chat_handle(bot: Bot, event: PrivateMessageEvent, args: Message 
             await reply_chat.send("请发送非空消息。")
 
 
-reply_image = on_command(
-    "image",
-    rule=Rule(is_group_chat),
-    aliases={"images"},
-    priority=10,
-    block=True,
-)
-
-
-def image_first_command_prompt(event: Event) -> str | None:
-    """Parse an image command when the image precedes the text in one message."""
-    if not isinstance(event, GroupMessageEvent):
-        return None
-    segments = event.get_message()
-    if not segments or segments[0].type != "image":
-        return None
-
-    text = segments.extract_plain_text().lstrip()
+def parse_image_command_prompt(text: str) -> str | None:
+    """Match an image command at the start of text, respecting command prefixes."""
+    text = text.lstrip()
     for start in sorted(get_driver().config.command_start, key=len, reverse=True):
         for command in ("images", "image"):
             prefix = f"{start}{command}"
@@ -103,12 +88,62 @@ def image_first_command_prompt(event: Event) -> str | None:
     return None
 
 
+def replied_image_message(event: Event) -> Message | None:
+    if not isinstance(event, GroupMessageEvent):
+        return None
+    reply = getattr(event, "reply", None)
+    message = getattr(reply, "message", None)
+    if message is not None and any(segment.type == "image" for segment in message):
+        return message
+    return None
+
+
+def is_not_reply_image(event: Event) -> bool:
+    return replied_image_message(event) is None
+
+
+reply_image = on_command(
+    "image",
+    rule=Rule(is_group_chat) & Rule(is_not_reply_image),
+    aliases={"images"},
+    priority=10,
+    block=True,
+)
+
+
+def image_first_command_prompt(event: Event) -> str | None:
+    """Parse an image command when the image precedes the text in one message."""
+    if not isinstance(event, GroupMessageEvent) or replied_image_message(event) is not None:
+        return None
+    segments = event.get_message()
+    if not segments or segments[0].type != "image":
+        return None
+    return parse_image_command_prompt(segments.extract_plain_text())
+
+
 def is_image_first_command(event: Event) -> bool:
     return image_first_command_prompt(event) is not None
 
 
 reply_image_after_image = on_message(
     rule=Rule(is_image_first_command),
+    priority=10,
+    block=True,
+)
+
+
+def reply_image_command_prompt(event: Event) -> str | None:
+    if replied_image_message(event) is None:
+        return None
+    return parse_image_command_prompt(event.get_plaintext())
+
+
+def is_reply_image_command(event: Event) -> bool:
+    return reply_image_command_prompt(event) is not None
+
+
+reply_image_from_reply = on_message(
+    rule=Rule(is_reply_image_command),
     priority=10,
     block=True,
 )
@@ -161,15 +196,30 @@ async def reply_image_after_image_handle(bot: Bot, event: GroupMessageEvent):
     await reply_image_after_image.send(result)
 
 
+@reply_image_from_reply.handle()
+async def reply_image_from_reply_handle(bot: Bot, event: GroupMessageEvent):
+    prompt = reply_image_command_prompt(event)
+    result = await make_image_reply(
+        bot, event, prompt or "", image_message=replied_image_message(event)
+    )
+    await reply_image_from_reply.send(result)
+
+
 async def make_image_reply(
-    bot: Bot, event: GroupMessageEvent, message: str
+    bot: Bot,
+    event: GroupMessageEvent,
+    message: str,
+    image_message: Message | None = None,
 ) -> str | MessageSegment:
     user_id = str(event.sender.user_id)
 
     if message:
         logger.info(f"图片指令消息: user_id={user_id}, message_id={event.message_id}")
 
-        img_base64, mime_type = await get_first_image_base64_and_mime(event)
+        source_message = image_message if image_message is not None else event.message
+        img_base64, mime_type = await get_first_image_base64_and_mime(source_message)
+        if any(segment.type == "image" for segment in source_message) and not img_base64:
+            return "图片获取失败，请重新发送后再试。"
 
         logger.info(f"图片指令输入图片: base64_length={len(img_base64)}, mime_type={mime_type}")
 

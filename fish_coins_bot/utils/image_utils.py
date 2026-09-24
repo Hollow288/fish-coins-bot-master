@@ -1257,10 +1257,10 @@ def render_gacha_result(results: list[dict]) -> Image.Image:
     return remove_transparency(result, bg_color=(0, 0, 0))
 
 
-async def get_first_image_base64_and_mime(event):
+async def get_first_image_base64_and_mime(message):
     # 找到第一张图片
     first_img_url = None
-    for seg in event.message:
+    for seg in message:
         if seg.type == "image":
             first_img_url = seg.data.get("url")
             break
