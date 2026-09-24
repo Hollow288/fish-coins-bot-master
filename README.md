@@ -158,14 +158,14 @@ X/Twitter 推文推送插件，入口为 `fish_coins_bot/plugins/x_monitor/__ini
 
 ### ai_chat
 
-私聊 AI 工具插件，入口为 `fish_coins_bot/plugins/ai_chat/__init__.py`。
+AI 工具插件，入口为 `fish_coins_bot/plugins/ai_chat/__init__.py`。
 
-这些指令只响应私聊，并且只有 `ADMIN_ID` 名单内的 QQ 能使用（多个用英文逗号分隔，留空则无人可用）。
+`chat` 和 `remove` 只响应私聊，并且只有 `ADMIN_ID` 名单内的 QQ 能使用（多个用英文逗号分隔，留空则无人可用）。`image` 只响应群聊，当前不限制发送者。
 
 | 指令 | 别名 | 说明 |
 | --- | --- | --- |
 | `chat <文本>` | `ai` | 调用文本 AI 接口 |
-| `image <提示词>` | `images` | 从当前消息取第一张图片作为输入，调用图片接口后返回图片 |
+| `image <提示词>` | `images` | 群聊中从当前消息取第一张图片作为输入，调用图片接口后返回图片；同一条消息中图片放在指令前或后均可 |
 | `remove <文本>` | `clear` | 调用去文字/清理文本接口 |
 
 相关配置：
@@ -402,7 +402,7 @@ INSERT INTO telegram_checkin_binding (
 | `x_monitor` | X / Twitter 推文推送 | 定时：每 `X_DYNAMICS_INTERVAL_SECONDS` 秒，默认 `60` | 否 | 是，主动推送 | 否 | 否 | 否 | 读取 `dynamics_list.json` 的 `x` 段；需 `twscrape` 与 X Cookie；默认过滤回复和转推；连续失败达阈值时私信 `ADMIN_ID` | 定时任务 |
 | `delta_force` | 三角洲密码房 | `密码房密码`；别名：`密码房`、`三角洲密码房`、`三角洲密码`、`三角洲钥匙房`、`鼠鼠行动密码房`、`密码`、`今日密码` | 否 | 是 | 否 | 否 | 否 | 仅群聊；渲染密码房图片 | `10 / 是` |
 | `ai_chat` | 文本 AI | `chat <文本>`；别名：`ai` | 是 | 否 | 是，`ADMIN_ID` | 否 | 否 | 参数非空；非管理员会被静默忽略 | `10 / 是` |
-| `ai_chat` | 图片 AI | `image <提示词>`；别名：`images` | 是 | 否 | 是，`ADMIN_ID` | 否 | 否 | 参数非空；从当前消息中取第一张图片作为输入 | `10 / 是` |
+| `ai_chat` | 图片 AI | `image <提示词>`；别名：`images` | 否 | 是 | 否 | 否 | 否 | 参数非空；从当前消息中取第一张图片作为输入，图片可放在指令前或后 | `10 / 是` |
 | `ai_chat` | 去文字 / 清理文本 | `remove <文本>`；别名：`clear` | 是 | 否 | 是，`ADMIN_ID` | 否 | 否 | 参数非空；调用 `AI_REMOVE_TEXT_URI` | `10 / 是` |
 | `agent` | 图鉴别名 Agent 查询 | `agent <自然语言查询>` | 是 | 是 | 否 | 否 | 否 | 参数非空；需 `AGENT_ASK_URI` / `AGENT_ASK_APIKEY`；只处理路由到 `alias` Agent 的结果 | `10 / 是` |
 | `download` | 视频下载 | `下载视频 <url>`；别名：`视频` | 是 | 否 | 是，`ADMIN_ID` | 否 | 否 | 参数非空；后台启动下载任务，非管理员会被静默忽略 | `10 / 是` |

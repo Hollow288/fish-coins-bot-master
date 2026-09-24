@@ -4,8 +4,8 @@ from typing import Any
 import httpx
 from nonebot.adapters.onebot.v11 import MessageSegment
 from dotenv import load_dotenv
-from nonebot import  on_command
-from nonebot.adapters.onebot.v11 import Bot, GroupMessageEvent, PrivateMessageEvent
+from nonebot import get_driver, on_command, on_message
+from nonebot.adapters.onebot.v11 import Bot, Event, GroupMessageEvent, PrivateMessageEvent
 from nonebot.rule import Rule
 from nonebot.adapters import Message
 from nonebot.params import CommandArg
@@ -83,6 +83,37 @@ reply_image = on_command(
     block=True,
 )
 
+
+def image_first_command_prompt(event: Event) -> str | None:
+    """Parse an image command when the image precedes the text in one message."""
+    if not isinstance(event, GroupMessageEvent):
+        return None
+    segments = event.get_message()
+    if not segments or segments[0].type != "image":
+        return None
+
+    text = segments.extract_plain_text().lstrip()
+    for start in sorted(get_driver().config.command_start, key=len, reverse=True):
+        for command in ("images", "image"):
+            prefix = f"{start}{command}"
+            if text.startswith(prefix) and (
+                len(text) == len(prefix) or text[len(prefix)].isspace()
+            ):
+                return text[len(prefix):].strip()
+    return None
+
+
+def is_image_first_command(event: Event) -> bool:
+    return image_first_command_prompt(event) is not None
+
+
+reply_image_after_image = on_message(
+    rule=Rule(is_image_first_command),
+    priority=10,
+    block=True,
+)
+
+
 async def call_image_api(message: str, user_id: str,img_base64: str,mime_type :str, retries: int = 3) -> Any | None:
     """
     调用 API，如果失败重试最多 retries 次。
@@ -119,16 +150,28 @@ async def call_image_api(message: str, user_id: str,img_base64: str,mime_type :s
 
 @reply_image.handle()
 async def reply_image_handle(bot: Bot, event: GroupMessageEvent, args: Message = CommandArg()):
+    result = await make_image_reply(bot, event, args.extract_plain_text().strip())
+    await reply_image.send(result)
+
+
+@reply_image_after_image.handle()
+async def reply_image_after_image_handle(bot: Bot, event: GroupMessageEvent):
+    prompt = image_first_command_prompt(event)
+    result = await make_image_reply(bot, event, prompt or "")
+    await reply_image_after_image.send(result)
+
+
+async def make_image_reply(
+    bot: Bot, event: GroupMessageEvent, message: str
+) -> str | MessageSegment:
     user_id = str(event.sender.user_id)
 
-
-    if message := args.extract_plain_text():
-        logger.info(f"图片指令消息event: {event}")
+    if message:
+        logger.info(f"图片指令消息: user_id={user_id}, message_id={event.message_id}")
 
         img_base64, mime_type = await get_first_image_base64_and_mime(event)
 
-        logger.info(f"图片指令消息img_base64: {img_base64}")
-        logger.info(f"图片指令消息mime_type: {mime_type}")
+        logger.info(f"图片指令输入图片: base64_length={len(img_base64)}, mime_type={mime_type}")
 
         await set_image_processing_reaction(bot, event.message_id, True)
         try:
@@ -136,13 +179,13 @@ async def reply_image_handle(bot: Bot, event: GroupMessageEvent, args: Message =
         finally:
             await set_image_processing_reaction(bot, event.message_id, False)
 
-        logger.info(f"图片指令消息result: {result}")
+        logger.info(f"图片指令结果: base64_length={len(result) if result else 0}")
         if result:
-            await reply_image.send(MessageSegment.image(f"base64://{result}"))
+            return MessageSegment.image(f"base64://{result}")
         else:
-            await reply_image.send("接口请求失败，请稍后再试。")
+            return "接口请求失败，请稍后再试。"
     else:
-        await reply_image.send("请发送非空消息。")
+        return "请发送非空消息。"
 
 
 
