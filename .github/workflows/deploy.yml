@@ -6,6 +6,7 @@ on:
       - master  # 仅当代码推送到 master 分支时触发
     tags:
       - 'v*'  # 仅当推送的是以 "v" 开头的 tag 时触发
+  workflow_dispatch:
 
 jobs:
   build:
@@ -13,27 +14,27 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2  # 获取仓库代码
+        uses: actions/checkout@v4  # 获取仓库代码
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2  # 配置 Docker 构建工具
+        uses: docker/setup-buildx-action@v3  # 配置 Docker 构建工具
 
-      - name: Build Docker image
-        run: |
-          docker build --progress=plain -t hollow288/nonebot-docker:latest .  # 使用 Dockerfile 构建镜像
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v2
+      - name: Log in to Harbor
+        uses: docker/login-action@v3
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}  # GitHub Secrets 中配置的 Docker Hub 用户名
-          password: ${{ secrets.DOCKER_PASSWORD }}  # GitHub Secrets 中配置的 Docker Hub 密码
+          registry: ${{ secrets.HARBOR_REGISTRY }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
 
-      - name: Push Docker image to Docker Hub
+      - name: Build and Push Docker image
+        env:
+          REGISTRY: ${{ secrets.HARBOR_REGISTRY }}
         run: |
-          docker push hollow288/nonebot-docker:latest  # 推送到 Docker Hub
+          docker build --progress=plain -t "${REGISTRY}/apps/nonebot-docker:latest" .
+          docker push "${REGISTRY}/apps/nonebot-docker:latest"
   #Todo 自动部署这一部分有问题,未解决,貌似是SSH连接时出现了问题
   deploy:
     runs-on: ubuntu-latest
@@ -45,7 +46,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Set up SSH
         uses: appleboy/ssh-action@v1.2.0  # 使用 SSH 连接远程服务器
@@ -56,10 +57,12 @@ jobs:
           port: 22  # 如果使用非标准端口，修改端口号
 
       - name: Deploy to remote server
+        env:
+          REGISTRY: ${{ secrets.HARBOR_REGISTRY }}
         run: |
           ssh -o StrictHostKeyChecking=no ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "
-          docker pull hollow288/nonebot-docker:latest &&
+          docker pull ${REGISTRY}/apps/nonebot-docker:latest &&
           docker stop nonebot-container &&
           docker rm nonebot-container &&
-          docker run -d --name nonebot-container -p 8080:8080 -v /opt/nonebot/.env:/app/.env hollow288/nonebot-docker:latest
+          docker run -d --name nonebot-container -p 8080:8080 -v /opt/nonebot/.env:/app/.env ${REGISTRY}/apps/nonebot-docker:latest
           "
