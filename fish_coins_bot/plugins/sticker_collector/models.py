@@ -40,19 +40,21 @@ class StickerAsset(Model):
 
 
 class StickerUsage(Model):
-    """用户与表情包的使用关系：(sticker_id, user_id) 一行，记录某用户用过哪些表情包。"""
+    """用户与表情包的年度使用关系：(sticker_id, user_id, usage_year) 一行，记录某用户在某年用过哪些表情包。"""
 
     id = fields.IntField(pk=True, description="主键")
     sticker_id = fields.IntField(index=True, description="sticker_asset.id 外键")
     user_id = fields.CharField(max_length=32, index=True, description="发送者QQ")
-    used_count = fields.IntField(default=1, description="该用户使用次数")
+    usage_year = fields.SmallIntField(description="统计年份(如 2026)")
+    used_count = fields.IntField(default=1, description="该用户当年使用次数")
     last_group_id = fields.CharField(max_length=32, null=True, index=True, description="最近发送群号")
     last_sender_name = fields.CharField(max_length=100, null=True, description="最近发送者展示名")
     last_platform_message_id = fields.CharField(max_length=64, null=True, description="最近平台消息ID")
-    first_seen_at = fields.DatetimeField(auto_now_add=True, description="首次使用时间")
-    last_seen_at = fields.DatetimeField(auto_now=True, description="最近使用时间")
+    first_seen_at = fields.DatetimeField(auto_now_add=True, description="当年首次使用时间")
+    last_seen_at = fields.DatetimeField(auto_now=True, description="当年最近使用时间")
 
     class Meta:
         table = "sticker_usage"
-        table_description = "表情包使用记录(用户维度)"
-        unique_together = (("sticker_id", "user_id"),)
+        table_description = "表情包使用记录(用户+年份维度)"
+        unique_together = (("sticker_id", "user_id", "usage_year"),)
+        indexes = (("usage_year", "user_id"),)

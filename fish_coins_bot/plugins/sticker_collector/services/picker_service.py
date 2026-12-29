@@ -68,7 +68,7 @@ async def _refresh_pool() -> list[StickerAsset]:
               a.id
             FROM sticker_asset a
             LEFT JOIN (
-              SELECT sticker_id, COUNT(*) AS unique_user_count
+              SELECT sticker_id, COUNT(DISTINCT user_id) AS unique_user_count
               FROM sticker_usage
               GROUP BY sticker_id
             ) u ON u.sticker_id = a.id

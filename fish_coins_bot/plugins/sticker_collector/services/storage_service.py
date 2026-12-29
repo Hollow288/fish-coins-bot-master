@@ -3,10 +3,12 @@
 import asyncio
 import hashlib
 import mimetypes
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
+from zoneinfo import ZoneInfo
 
 import httpx
 from minio.error import S3Error
@@ -21,6 +23,22 @@ from ..models import StickerAsset, StickerUsage
 
 STICKER_BUCKET = "fish-coins-bot-master"
 STICKER_PREFIX = "sticker"
+_SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
+
+
+def _resolve_usage_year(event: Any) -> int:
+    """按上海时区解析本次消息所属年份：优先取事件时间戳，缺失或异常时回退当前时间。"""
+    raw_time = getattr(event, "time", None)
+    if (
+        not isinstance(raw_time, bool)
+        and isinstance(raw_time, (int, float))
+        and raw_time > 0
+    ):
+        try:
+            return datetime.fromtimestamp(float(raw_time), tz=_SHANGHAI_TZ).year
+        except (OverflowError, OSError, ValueError):
+            pass
+    return datetime.now(_SHANGHAI_TZ).year
 
 
 def _guess_image_info(
@@ -217,16 +235,22 @@ async def _upsert_sticker_usage(
     user_id = str(getattr(event, "user_id", "") or "")
     if not user_id:
         return
+    usage_year = _resolve_usage_year(event)
     group_id = str(getattr(event, "group_id", "") or "") or None
     platform_message_id = str(getattr(event, "message_id", "") or "") or None
     sender_name = _sender_name(event)
 
-    usage = await StickerUsage.get_or_none(sticker_id=asset.id, user_id=user_id)
+    usage = await StickerUsage.get_or_none(
+        sticker_id=asset.id,
+        user_id=user_id,
+        usage_year=usage_year,
+    )
     if usage is None:
         try:
             await StickerUsage.create(
                 sticker_id=asset.id,
                 user_id=user_id,
+                usage_year=usage_year,
                 used_count=1,
                 last_group_id=group_id,
                 last_sender_name=sender_name or None,
@@ -234,7 +258,11 @@ async def _upsert_sticker_usage(
             )
             return
         except IntegrityError:
-            usage = await StickerUsage.get(sticker_id=asset.id, user_id=user_id)
+            usage = await StickerUsage.get(
+                sticker_id=asset.id,
+                user_id=user_id,
+                usage_year=usage_year,
+            )
 
     usage.used_count += 1
     usage.last_group_id = group_id

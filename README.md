@@ -305,7 +305,7 @@ agent <自然语言查询>
 - 提取带 `url` 的 `image`、`mface`、`marketface` 段。
 - 流式下载图片，超过 `STICKER_COLLECTOR_MAX_SIZE_BYTES` 的资源会跳过。
 - 按 `content_sha256` 全局去重，上传到 MinIO 桶 `fish-coins-bot-master/sticker/<sha256>.<ext>`。
-- 记录每个用户使用过哪些表情包及使用次数。
+- 按年份记录每个用户使用过哪些表情包及使用次数。
 - 定时调用 AI 图片识别接口，判断是否适合作为聊天表情包，并写回含义与情绪标签。
 - 为 `hotta_wiki` 的 AI 兜底回复提供已识别、适合作为表情包的候选池。
 - 候选池按综合分排序：发送人数权重更高，总发送次数作为补充热度；最终缓存前 50 张，再按情绪分桶抽样给 AI。
@@ -329,7 +329,7 @@ agent <自然语言查询>
 相关表：
 
 - `sticker_asset`：全局唯一表情包资产，按 `content_sha256` 去重，含 AI 识别结果。
-- `sticker_usage`：用户与表情包的使用记录，`(sticker_id, user_id)` 唯一。
+- `sticker_usage`：用户与表情包的年度使用记录，`(sticker_id, user_id, usage_year)` 唯一。
 
 ### telegram_checkin
 

@@ -38,20 +38,22 @@ CREATE TABLE IF NOT EXISTS `sticker_usage` (
   `id` INT NOT NULL AUTO_INCREMENT COMMENT '主键',
   `sticker_id` INT NOT NULL COMMENT 'sticker_asset.id 外键',
   `user_id` VARCHAR(32) NOT NULL COMMENT '发送者QQ',
-  `used_count` INT NOT NULL DEFAULT 1 COMMENT '该用户使用次数',
+  `usage_year` SMALLINT NOT NULL COMMENT '统计年份(如 2026)',
+  `used_count` INT NOT NULL DEFAULT 1 COMMENT '该用户当年使用次数',
   `last_group_id` VARCHAR(32) NULL COMMENT '最近发送群号',
   `last_sender_name` VARCHAR(100) NULL COMMENT '最近发送者展示名',
   `last_platform_message_id` VARCHAR(64) NULL COMMENT '最近平台消息ID',
-  `first_seen_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '首次使用时间',
-  `last_seen_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '最近使用时间',
+  `first_seen_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '当年首次使用时间',
+  `last_seen_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '当年最近使用时间',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_sticker_usage_sticker_user` (`sticker_id`, `user_id`),
+  UNIQUE KEY `uk_sticker_usage_sticker_user_year` (`sticker_id`, `user_id`, `usage_year`),
   KEY `idx_sticker_usage_sticker_id` (`sticker_id`),
   KEY `idx_sticker_usage_user_id` (`user_id`),
+  KEY `idx_sticker_usage_year_user` (`usage_year`, `user_id`),
   KEY `idx_sticker_usage_last_group_id` (`last_group_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表情包使用记录(用户维度)';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='表情包使用记录(用户+年份维度)';
 
--- 老库升级：新增 emotion_tag 列与索引（幂等）
+-- 老库升级：补齐新增列与索引（幂等）
 DELIMITER $$
 
 DROP PROCEDURE IF EXISTS `sticker_collector_sync_schema`$$
@@ -99,6 +101,60 @@ BEGIN
   ) THEN
     ALTER TABLE `sticker_asset`
       ADD KEY `idx_sticker_asset_is_blacklisted` (`is_blacklisted`);
+  END IF;
+
+  -- 老库升级 sticker_usage：新增 usage_year 列（不设默认值），显式把历史数据回填为 2026 后再改为 NOT NULL。
+  -- 注意：由于不设默认值，请在新版代码停机切换期间或升级后立即切换为新版运行，避免旧版写入缺少 usage_year 报错。
+  IF NOT EXISTS (
+    SELECT 1
+    FROM INFORMATION_SCHEMA.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sticker_usage'
+      AND COLUMN_NAME = 'usage_year'
+  ) THEN
+    ALTER TABLE `sticker_usage`
+      ADD COLUMN `usage_year` SMALLINT NULL COMMENT '统计年份(如 2026)' AFTER `user_id`;
+
+    UPDATE `sticker_usage`
+      SET `usage_year` = 2026
+      WHERE `usage_year` IS NULL
+        AND `id` > 0;
+
+    ALTER TABLE `sticker_usage`
+      MODIFY COLUMN `usage_year` SMALLINT NOT NULL COMMENT '统计年份(如 2026)';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM INFORMATION_SCHEMA.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sticker_usage'
+      AND INDEX_NAME = 'uk_sticker_usage_sticker_user_year'
+  ) THEN
+    ALTER TABLE `sticker_usage`
+      ADD UNIQUE KEY `uk_sticker_usage_sticker_user_year` (`sticker_id`, `user_id`, `usage_year`);
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM INFORMATION_SCHEMA.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sticker_usage'
+      AND INDEX_NAME = 'uk_sticker_usage_sticker_user'
+  ) THEN
+    ALTER TABLE `sticker_usage`
+      DROP INDEX `uk_sticker_usage_sticker_user`;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM INFORMATION_SCHEMA.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'sticker_usage'
+      AND INDEX_NAME = 'idx_sticker_usage_year_user'
+  ) THEN
+    ALTER TABLE `sticker_usage`
+      ADD KEY `idx_sticker_usage_year_user` (`usage_year`, `user_id`);
   END IF;
 END$$
 
