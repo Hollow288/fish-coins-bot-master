@@ -14,7 +14,7 @@ import re
 load_dotenv()
 
 
-MINIO_HOST = os.getenv("MINIO_HOST")
+S3_HOST = os.getenv("S3_HOST") or os.getenv("MINIO_HOST")
 FONT_HOST = os.getenv("FONT_HOST")
 BACKGROUND_HOST = os.getenv("BACKGROUND_HOST")
 
@@ -76,7 +76,7 @@ def make_wiki_help_img_url(wiki_help: dict):
 def make_event_news_end_url(event_news: dict):
     event_news["AlibabaPuHuiTi"] = FONT_HOST + "AlibabaPuHuiTi-3-45-Light.otf"
     event_news["ZCOOLKuaiLe"] = FONT_HOST + "ZCOOLKuaiLe-Regular.ttf"
-    event_news["logo_ht"] = MINIO_HOST + "logo_ht.png"
+    event_news["logo_ht"] = S3_HOST + "logo_ht.png"
 
 def make_food_img_url(food: object):
     food.AlibabaPuHuiTi = FONT_HOST + "AlibabaPuHuiTi-3-45-Light.otf"

@@ -8,8 +8,8 @@
 
 - `HOST`、`PORT`、`COMMAND_START`、`COMMAND_SEP`：NoneBot 启动与指令匹配配置。
 - `DATABASE_USERNAME`、`DATABASE_PASSWORD`、`DATABASE_HOST`、`DATABASE_PORT`、`DATABASE_NAME`：Tortoise ORM 使用的 MySQL 连接配置。
-- `ENDPOINT`、`ACCESS_KEY`、`SECRET_KEY`：MinIO 客户端配置，视频下载和表情包采集会使用。
-- `MINIO_HOST`、`FONT_HOST`、`BACKGROUND_HOST`：图片生成所需素材、字体和背景图 URL 前缀。
+- `S3_ENDPOINT`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`：S3 对象存储客户端配置（兼容旧 `ENDPOINT` / `ACCESS_KEY` / `SECRET_KEY`），视频下载和表情包采集会使用。
+- `S3_HOST`、`FONT_HOST`、`BACKGROUND_HOST`：图片生成所需素材、字体和背景图 URL 前缀（`S3_HOST` 兼容旧 `MINIO_HOST`）。
 
 ## 插件清单
 
@@ -205,18 +205,18 @@ agent <自然语言查询>
 
 | 指令 | 别名 | 说明 |
 | --- | --- | --- |
-| `下载视频 <url>` | `视频` | 后台调用 `yt-dlp` 下载视频，并同步到 MinIO |
+| `下载视频 <url>` | `视频` | 后台调用 `yt-dlp` 下载视频，并同步到 S3 对象存储 |
 
 自动行为：
 
 - 视频下载到 `downloads/video`。
 - 支持 `.mp4`、`.mkv`、`.webm`、`.mov`、`.avi`。
-- 同步到 MinIO 的 `big-file/movies/` 后，本地文件会重命名为 `.uploaded` 标记。
+- 同步到 S3 的 `big-file/movies/` 后，本地文件会重命名为 `.uploaded` 标记。
 
 相关配置：
 
 - `ADMIN_ID`：允许使用下载指令的管理员 QQ，多个用英文逗号分隔。
-- `ENDPOINT`、`ACCESS_KEY`、`SECRET_KEY`：MinIO 客户端配置。
+- `S3_ENDPOINT`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`：S3 对象存储客户端配置。
 
 ### translate
 
@@ -304,7 +304,7 @@ agent <自然语言查询>
 - 无指令交互，自动扫描每条群聊/私聊消息。
 - 提取带 `url` 的 `image`、`mface`、`marketface` 段。
 - 流式下载图片，超过 `STICKER_COLLECTOR_MAX_SIZE_BYTES` 的资源会跳过。
-- 按 `content_sha256` 全局去重，上传到 MinIO 桶 `fish-coins-bot-master/sticker/<sha256>.<ext>`。
+- 按 `content_sha256` 全局去重，上传到 S3 桶 `fish-coins-bot-master/sticker/<sha256>.<ext>`。
 - 按年份记录每个用户使用过哪些表情包及使用次数。
 - 定时调用 AI 图片识别接口，判断是否适合作为聊天表情包，并写回含义与情绪标签。
 - 为 `hotta_wiki` 的 AI 兜底回复提供已识别、适合作为表情包的候选池。
@@ -324,7 +324,7 @@ agent <自然语言查询>
 - `STICKER_COLLECTOR_ENABLED`、`STICKER_COLLECTOR_MAX_SIZE_BYTES`：采集开关和文件大小上限。
 - `STICKER_RECOGNIZE_ENABLED`、`STICKER_RECOGNIZE_INTERVAL_MINUTES`、`STICKER_RECOGNIZE_BATCH_SIZE`、`STICKER_RECOGNIZE_MAX_ATTEMPTS`、`STICKER_RECOGNIZE_THROTTLE_MS`：AI 识别任务配置。
 - `AI_IMAGE_RECOGNIZE_URI`、`AI_IMAGE_RECOGNIZE_APIKEY`：图片识别接口。
-- `ENDPOINT`、`ACCESS_KEY`、`SECRET_KEY`：MinIO 客户端配置。
+- `S3_ENDPOINT`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`：S3 对象存储客户端配置。
 
 相关表：
 

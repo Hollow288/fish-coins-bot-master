@@ -3,7 +3,7 @@ from pathlib import Path
 import yt_dlp
 from nonebot.log import logger
 
-from fish_coins_bot.utils.minio_client import minio_client
+from fish_coins_bot.utils.s3_client import s3_client
 from minio.error import S3Error
 
 SUPPORTED_EXTENSIONS = {'.mp4', '.mkv', '.webm', '.mov', '.avi'}
@@ -37,7 +37,7 @@ def download_video_code(url: str):
 
 def object_exists(bucket, object_name) -> bool:
     try:
-        minio_client.stat_object(bucket, object_name)
+        s3_client.stat_object(bucket, object_name)
         return True
     except S3Error as e:
         if e.code == "NoSuchKey":
@@ -45,7 +45,7 @@ def object_exists(bucket, object_name) -> bool:
         raise
 
 
-def sync_local_videos_to_minio():
+def sync_local_videos_to_s3():
 
     video_dir = Path(__file__).parent.parent.parent / "downloads" / "video"
     bucket_name = "big-file"
@@ -68,7 +68,7 @@ def sync_local_videos_to_minio():
         object_name = f"movies/{video_file.name}"
 
         if object_exists(bucket_name, object_name):
-            logger.info(f"MinIO已存在，标记为已上传: {video_file.name}")
+            logger.info(f"S3已存在，标记为已上传: {video_file.name}")
             new_path = video_file.with_name(f"{video_file.name}.uploaded")
             video_file.rename(new_path)
             continue
@@ -76,7 +76,7 @@ def sync_local_videos_to_minio():
         logger.warning(f"开始上传文件: {video_file.name}")
 
         try:
-            minio_client.fput_object(
+            s3_client.fput_object(
                 bucket_name=bucket_name,
                 object_name=object_name,
                 file_path=str(video_file),
@@ -97,4 +97,4 @@ def task_workflow(url: str):
     # 1. 执行下载
     download_video_code(url)
 
-    sync_local_videos_to_minio()
+    sync_local_videos_to_s3()

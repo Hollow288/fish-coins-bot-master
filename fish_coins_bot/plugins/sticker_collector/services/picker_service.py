@@ -10,7 +10,7 @@ from nonebot.adapters.onebot.v11 import MessageSegment
 from nonebot.log import logger
 from tortoise import connections
 
-from fish_coins_bot.utils.minio_client import minio_client
+from fish_coins_bot.utils.s3_client import s3_client
 
 from ..models import StickerAsset
 
@@ -50,7 +50,7 @@ def invalidate_pool_cache() -> None:
 
 async def _fetch_object_bytes(bucket_name: str, object_name: str) -> bytes:
     def _read() -> bytes:
-        response = minio_client.get_object(bucket_name, object_name)
+        response = s3_client.get_object(bucket_name, object_name)
         try:
             return response.read()
         finally:

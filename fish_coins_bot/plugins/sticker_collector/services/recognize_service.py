@@ -11,7 +11,7 @@ import pytz
 from nonebot.log import logger
 
 from fish_coins_bot.utils.ai_client import call_image_recognize_api
-from fish_coins_bot.utils.minio_client import minio_client
+from fish_coins_bot.utils.s3_client import s3_client
 
 from ..config import get_plugin_config
 from ..models import StickerAsset
@@ -69,7 +69,7 @@ def _mime_type_for(asset: StickerAsset) -> str | None:
 
 async def _fetch_object_bytes(bucket_name: str, object_name: str) -> bytes:
     def _read() -> bytes:
-        response = minio_client.get_object(bucket_name, object_name)
+        response = s3_client.get_object(bucket_name, object_name)
         try:
             return response.read()
         finally:
@@ -142,13 +142,13 @@ async def _recognize_one(asset: StickerAsset, max_attempts: int) -> str:
         content = await _fetch_object_bytes(asset.bucket_name, asset.object_name)
     except Exception as exc:
         asset.recognize_attempts = (asset.recognize_attempts or 0) + 1
-        asset.recognize_error = f"MinIO 读取失败: {exc}"
+        asset.recognize_error = f"S3 读取失败: {exc}"
         if asset.recognize_attempts >= max_attempts:
             asset.recognize_status = "failed"
             asset.recognized_at = _now_shanghai()
         await asset.save()
         logger.error(
-            f"sticker_collector MinIO 读取失败 #{asset.id} "
+            f"sticker_collector S3 读取失败 #{asset.id} "
             f"({asset.bucket_name}/{asset.object_name}): {exc}"
         )
         return asset.recognize_status

@@ -1,4 +1,4 @@
-"""表情包采集核心：从消息事件取出表情包资源，下载、去重、上传 MinIO，并维护使用记录。"""
+"""表情包采集核心：从消息事件取出表情包资源，下载、去重、上传 S3 对象存储，并维护使用记录。"""
 
 import asyncio
 import hashlib
@@ -15,7 +15,7 @@ from minio.error import S3Error
 from nonebot.log import logger
 from tortoise.exceptions import IntegrityError
 
-from fish_coins_bot.utils.minio_client import minio_client
+from fish_coins_bot.utils.s3_client import s3_client
 
 from ..config import get_plugin_config
 from ..models import StickerAsset, StickerUsage
@@ -134,14 +134,14 @@ async def _download_sticker_bytes(
 
 
 async def _ensure_bucket_exists(bucket_name: str) -> None:
-    exists = await asyncio.to_thread(minio_client.bucket_exists, bucket_name)
+    exists = await asyncio.to_thread(s3_client.bucket_exists, bucket_name)
     if not exists:
-        await asyncio.to_thread(minio_client.make_bucket, bucket_name)
+        await asyncio.to_thread(s3_client.make_bucket, bucket_name)
 
 
-async def _minio_object_exists(bucket_name: str, object_name: str) -> bool:
+async def _s3_object_exists(bucket_name: str, object_name: str) -> bool:
     try:
-        await asyncio.to_thread(minio_client.stat_object, bucket_name, object_name)
+        await asyncio.to_thread(s3_client.stat_object, bucket_name, object_name)
         return True
     except S3Error as exc:
         if exc.code in {"NoSuchKey", "NoSuchObject", "NoSuchBucket"}:
@@ -156,10 +156,10 @@ async def _upload_sticker_if_needed(
     content_type: str,
 ) -> None:
     await _ensure_bucket_exists(bucket_name)
-    if await _minio_object_exists(bucket_name, object_name):
+    if await _s3_object_exists(bucket_name, object_name):
         return
     await asyncio.to_thread(
-        minio_client.put_object,
+        s3_client.put_object,
         bucket_name,
         object_name,
         BytesIO(content),

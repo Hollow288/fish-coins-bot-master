@@ -30,7 +30,7 @@ from fish_coins_bot.utils.model_utils import the_font_bold,  make_wiki_help_img_
 
 load_dotenv()
 
-MINIO_HOST = os.getenv("MINIO_HOST")
+S3_HOST = os.getenv("S3_HOST") or os.getenv("MINIO_HOST")
 
 
 # 获取网络图片
@@ -359,7 +359,7 @@ async def make_event_news():
             draw.text((x_positions[i], y_position_current + 5), end_time_text, font=font_small, fill=text_color)
             y_position_current += content_height + padding
 
-            image_url = MINIO_HOST + event["news_img_url"]
+            image_url = S3_HOST + event["news_img_url"]
             try:
                 activity_image = await fetch_image(image_url)
                 activity_image = activity_image.resize(image_size)
@@ -419,7 +419,7 @@ async def make_event_news():
             y_position_current += content_height + padding
 
             #
-            image_url = MINIO_HOST + event["news_img_url"]
+            image_url = S3_HOST + event["news_img_url"]
             try:
                 activity_image = await fetch_image(image_url)
                 activity_image = activity_image.resize(image_size)
@@ -472,7 +472,7 @@ async def make_event_news_end_image(frequency:str = None):
             if "news_end" in item:
                 item["day_num"] = days_diff_from_now(item["news_end"])
                 item["news_end"] = str(item["news_end"])[:16]
-                item["news_img_url"] = MINIO_HOST + item["news_img_url"]
+                item["news_img_url"] = S3_HOST + item["news_img_url"]
 
         data = {"nuo_coins_task_type_list": are_info_list, "title_name": "即将结束的活动"}
 
